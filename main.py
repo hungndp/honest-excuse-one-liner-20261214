@@ -1,41 +1,58 @@
-"""The Honest Excuse — one line for make.fun.
+#!/usr/bin/env python3
+"""Write one honest excuse for missing a deadline.
 
-Writes a single honest excuse to $MAKEFUN_OUTPUT_DIR/entry.txt,
-falling back to /output/entry.txt.
+The program writes a single line to ``entry.txt`` inside the directory
+named by ``MAKEFUN_OUTPUT_DIR`` (falling back to ``/output``), matching
+the competition contract: UTF-8 text, one line, 1-280 characters.
 """
 
 import os
 from pathlib import Path
 
 LINE = (
-    "Sorry, Ms. Patel, it's late because I answered 43 emails, renamed "
-    "12 files I'd already named and watered a plant that wasn't mine "
-    "twice, then opened your 5pm report at 4:52 and found page one "
-    "still blank."
+    "Sorry, Ms. Patel, I spent 2 hours 40 minutes answering 31 questions "
+    "about your 5pm report in the team thread, sent the last answer at "
+    "4:58, and only then realised I'd explained it to everyone but never "
+    "written it for you."
 )
 
-
-def validate(line: str) -> str:
-    """Enforce the gate: one line, 1-280 characters, not only whitespace."""
-    assert "\n" not in line and "\r" not in line, "entry must be one line"
-    assert 1 <= len(line) <= 280, f"entry must be 1-280 chars, got {len(line)}"
-    assert line.strip(), "entry must not be only whitespace"
-    line.encode("utf-8")
-    return line
+OUTPUT_NAME = "entry.txt"
+DEFAULT_OUTPUT_DIR = "/output"
+MIN_CHARS = 1
+MAX_CHARS = 280
 
 
 def output_path() -> Path:
-    base = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    return Path(base) / "entry.txt"
+    """Return the entry.txt path, honouring MAKEFUN_OUTPUT_DIR."""
+    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", DEFAULT_OUTPUT_DIR))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return out_dir / OUTPUT_NAME
 
 
-def write_entry() -> Path:
-    path = output_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(validate(LINE) + "\n", encoding="utf-8")
-    return path
+def validate(line: str) -> str:
+    """Guard the competition contract before anything is written."""
+    if "\n" in line or "\r" in line:
+        raise ValueError("entry must be a single line")
+    if not line.strip():
+        raise ValueError("entry must not be only white space")
+    if not MIN_CHARS <= len(line) <= MAX_CHARS:
+        raise ValueError(
+            f"entry must be {MIN_CHARS}-{MAX_CHARS} characters, got {len(line)}"
+        )
+    return line
+
+
+def write_entry(path: Path, line: str) -> None:
+    """Write the line plus newline, then read it back byte for byte."""
+    payload = (line + "\n").encode("utf-8")
+    path.write_bytes(payload)
+    if path.read_bytes() != payload:
+        raise RuntimeError(f"read-back mismatch for {path}")
+
+
+def main() -> None:
+    write_entry(output_path(), validate(LINE))
 
 
 if __name__ == "__main__":
-    written = write_entry()
-    print(f"wrote {len(LINE)} chars to {written}")
+    main()
